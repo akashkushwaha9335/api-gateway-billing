@@ -4,23 +4,27 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.authentication import APIKeyAuthentication
-
-SAMPLE_PINCODES = {
-    "110001": {"city": "New Delhi", "state": "Delhi"},
-    "201001": {"city": "Ghaziabad", "state": "Uttar Pradesh"},
-    "400001": {"city": "Mumbai", "state": "Maharashtra"},
-}
+from billing.permissions import HasActiveSubscription
+from .models import Pincode
 
 
 class PincodeView(APIView):
     authentication_classes = [APIKeyAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasActiveSubscription]
 
     def get(self, request, code):
-        data = SAMPLE_PINCODES.get(code)
-        if data is None:
+        try:
+            p = Pincode.objects.get(code=code)
+        except Pincode.DoesNotExist:
             return Response(
                 {"error": "Pincode not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return Response({"pincode": code, **data})
+        return Response(
+            {
+                "pincode": p.code,
+                "office_name": p.office_name,
+                "district": p.district,
+                "state": p.state,
+            }
+        )
