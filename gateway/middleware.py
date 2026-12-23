@@ -16,7 +16,7 @@ class UsageLogMiddleware:
         start = time.monotonic()
         response = self.get_response(request)
 
-        if request.path.startswith("/api/"):
+        if request.path.startswith("/api/") and not request.path.startswith("/api/billing/"):
             self.record(request, response, start)
 
         return response

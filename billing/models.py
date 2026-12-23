@@ -66,6 +66,9 @@ class Invoice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 
+    gateway_order_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    gateway_session_id = models.CharField(max_length=500, blank=True, default="")
+
     class Meta:
         ordering = ["-period_start", "-id"]
         constraints = [

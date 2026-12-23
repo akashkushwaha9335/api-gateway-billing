@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Pay Invoice (Test)</title>
+</head>
+<body>
+  <h2>Pay Invoice (Cashfree Sandbox)</h2>
+  <p><label>API Key: <input id="apikey" size="50"></label></p>
+  <p><label>Invoice ID: <input id="invoiceid" size="10"></label></p>
+  <button id="paybtn">Pay now</button>
+  <pre id="output"></pre>
+
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+  <script>
+    const output = document.getElementById("output");
+
+    function show(text) {
+      output.textContent = text;
+    }
+
+    async function callApi(url, apiKey) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "X-API-Key": apiKey },
+      });
+      const data = await res.json();
+      return { ok: res.ok, status: res.status, data: data };
+    }
+
+    document.getElementById("paybtn").addEventListener("click", async function () {
+      const apiKey = document.getElementById("apikey").value.trim();
+      const invoiceId = document.getElementById("invoiceid").value.trim();
+      if (!apiKey || !invoiceId) {
+        show("API key aur Invoice ID dono daalo.");
+        return;
+      }
+
+      try {
+        show("Order bana rahe hain...");
+        const orderRes = await callApi("/api/billing/invoices/" + invoiceId + "/pay/", apiKey);
+        if (!orderRes.ok) {
+          show("Order fail (" + orderRes.status + "): " + JSON.stringify(orderRes.data));
+          return;
+        }
+
+        const cashfree = Cashfree({ mode: "sandbox" });
+        show("Payment popup khul raha hai...");
+        const result = await cashfree.checkout({
+          paymentSessionId: orderRes.data.payment_session_id,
+          redirectTarget: "_modal",
+        });
+
+        let note = "";
+        if (result && result.error) {
+          note = "Checkout message: " + JSON.stringify(result.error) + "\n\n";
+        }
+
+        show(note + "Payment status check kar rahe hain...");
+        const verifyRes = await callApi("/api/billing/invoices/" + invoiceId + "/verify/", apiKey);
+        show(note + "Verify result (" + verifyRes.status + "): " + JSON.stringify(verifyRes.data, null, 2));
+      } catch (err) {
+        show("Kuch gadbad hui: " + err);
+      }
+    });
+  </script>
+</body>
+</html>

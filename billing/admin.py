@@ -28,6 +28,8 @@ class InvoiceAdmin(admin.ModelAdmin):
         "amount",
         "created_at",
         "paid_at",
+        "gateway_order_id",
+        "gateway_session_id",
     )
 
     def has_add_permission(self, request):
