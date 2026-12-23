@@ -41,3 +41,40 @@ class Subscription(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.plan.name} ({self.status})"
+
+class Invoice(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="invoices",
+    )
+    plan_name = models.CharField(max_length=50)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    total_requests = models.PositiveIntegerField(default=0)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-period_start", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "period_start"],
+                name="unique_invoice_per_user_month",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Invoice {self.id} - {self.user.username} - {self.period_start:%b %Y} - Rs.{self.amount} ({self.status})"
+    
