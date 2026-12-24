@@ -4,14 +4,22 @@ import secrets
 import requests
 from django.conf import settings
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.authentication import APIKeyAuthentication
+from config.serializers import DetailSerializer, ErrorSerializer
 
 from .models import Invoice
+from .serializers import (
+    InvoiceSerializer,
+    PaymentOrderSerializer,
+    PaymentPendingSerializer,
+    PaymentResultSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +44,15 @@ class BillingBaseView(APIView):
 
 
 class InvoiceListView(BillingBaseView):
+    @extend_schema(
+        tags=["Billing"],
+        summary="List my invoices",
+        description="Returns all invoices of the user who owns the API key, newest first.",
+        responses={
+            200: InvoiceSerializer(many=True),
+            401: DetailSerializer,
+        },
+    )
     def get(self, request):
         invoices = Invoice.objects.filter(user=request.user)
         data = [
@@ -54,6 +71,24 @@ class InvoiceListView(BillingBaseView):
 
 
 class PayInvoiceView(BillingBaseView):
+    @extend_schema(
+        tags=["Billing"],
+        summary="Start payment for an invoice",
+        description=(
+            "Creates a Cashfree order for a pending invoice (or reuses the "
+            "existing one) and returns the payment_session_id that opens "
+            "the Cashfree checkout popup."
+        ),
+        request=None,
+        responses={
+            200: PaymentOrderSerializer,
+            400: ErrorSerializer,
+            401: DetailSerializer,
+            404: ErrorSerializer,
+            502: ErrorSerializer,
+            503: ErrorSerializer,
+        },
+    )
     def post(self, request, invoice_id):
         try:
             invoice = Invoice.objects.get(id=invoice_id, user=request.user)
@@ -135,6 +170,24 @@ class PayInvoiceView(BillingBaseView):
 
 
 class VerifyPaymentView(BillingBaseView):
+    @extend_schema(
+        tags=["Billing"],
+        summary="Verify payment of an invoice",
+        description=(
+            "Asks Cashfree for the order status. If the order is PAID the "
+            "invoice is marked as paid. Safe to call more than once."
+        ),
+        request=None,
+        responses={
+            200: PaymentResultSerializer,
+            400: ErrorSerializer,
+            401: DetailSerializer,
+            402: PaymentPendingSerializer,
+            404: ErrorSerializer,
+            502: ErrorSerializer,
+            503: ErrorSerializer,
+        },
+    )
     def post(self, request, invoice_id):
         try:
             invoice = Invoice.objects.get(id=invoice_id, user=request.user)

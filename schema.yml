@@ -1,0 +1,253 @@
+openapi: 3.0.3
+info:
+  title: Smart API Gateway & Subscription Billing
+  version: 1.0.0
+  description: A SaaS backend API. Customers authenticate with an API key (X-API-Key
+    header), get plan-based rate limits, and pay monthly invoices.
+paths:
+  /api/billing/invoices/:
+    get:
+      operationId: billing_invoices_list
+      description: Returns all invoices of the user who owns the API key, newest first.
+      summary: List my invoices
+      tags:
+      - Billing
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invoice'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/billing/invoices/{invoice_id}/pay/:
+    post:
+      operationId: billing_invoices_pay_create
+      description: Creates a Cashfree order for a pending invoice (or reuses the existing
+        one) and returns the payment_session_id that opens the Cashfree checkout popup.
+      summary: Start payment for an invoice
+      parameters:
+      - in: path
+        name: invoice_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Billing
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOrder'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/billing/invoices/{invoice_id}/verify/:
+    post:
+      operationId: billing_invoices_verify_create
+      description: Asks Cashfree for the order status. If the order is PAID the invoice
+        is marked as paid. Safe to call more than once.
+      summary: Verify payment of an invoice
+      parameters:
+      - in: path
+        name: invoice_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Billing
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+        '402':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPending'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/pincode/{code}/:
+    get:
+      operationId: pincode_retrieve
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - pincode
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          description: No response body
+components:
+  schemas:
+    Detail:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        plan:
+          type: string
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        total_requests:
+          type: integer
+        amount:
+          type: string
+        status:
+          type: string
+      required:
+      - amount
+      - id
+      - period_end
+      - period_start
+      - plan
+      - status
+      - total_requests
+    PaymentOrder:
+      type: object
+      properties:
+        invoice_id:
+          type: integer
+        order_id:
+          type: string
+        payment_session_id:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+      required:
+      - amount
+      - currency
+      - invoice_id
+      - order_id
+      - payment_session_id
+    PaymentPending:
+      type: object
+      properties:
+        detail:
+          type: string
+        order_status:
+          type: string
+        invoice_status:
+          type: string
+      required:
+      - detail
+      - invoice_status
+      - order_status
+    PaymentResult:
+      type: object
+      properties:
+        detail:
+          type: string
+        invoice_id:
+          type: integer
+        status:
+          type: string
+      required:
+      - detail
+      - invoice_id
+      - status
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Your API key, starting with sk_.
